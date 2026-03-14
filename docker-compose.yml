@@ -1,0 +1,36 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cdsa
+      POSTGRES_USER: cdsa
+      POSTGRES_PASSWORD: cdsa
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONPATH=/app/backend
+      - CDSA_STORAGE_BACKEND=${CDSA_STORAGE_BACKEND:-memory}
+      - CDSA_DATABASE_URL=${CDSA_DATABASE_URL:-postgresql+psycopg://cdsa:cdsa@postgres:5432/cdsa}
+      - CDSA_POSTGRES_ECHO=${CDSA_POSTGRES_ECHO:-false}
+    depends_on:
+      - postgres
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres-data:

@@ -1,0 +1,398 @@
+:root {
+  color-scheme: light;
+  --bg: #f3ebde;
+  --bg-accent: #ded3c0;
+  --panel: rgba(255, 250, 242, 0.82);
+  --panel-strong: rgba(255, 249, 240, 0.96);
+  --ink: #1f2a31;
+  --muted: #5b6a72;
+  --line: rgba(31, 42, 49, 0.12);
+  --warm: #99552f;
+  --sage: #567766;
+  --alert: #9f3939;
+  --warning: #bf7a2f;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, rgba(153, 85, 47, 0.18), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(86, 119, 102, 0.18), transparent 34%),
+    linear-gradient(135deg, var(--bg), #efe5d3 45%, var(--bg-accent));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.95rem 1.4rem;
+  background: linear-gradient(135deg, var(--warm), #b97144);
+  color: white;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+  box-shadow: 0 12px 28px rgba(153, 85, 47, 0.18);
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+button.ghost {
+  background: rgba(31, 42, 49, 0.06);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+button.danger {
+  background: linear-gradient(135deg, #8b3131, #b14747);
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0.9rem 1rem;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.shell {
+  width: min(1480px, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: 1.5rem 0 2rem;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 1.25rem;
+}
+
+.hero-card,
+.panel {
+  backdrop-filter: blur(12px);
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 28px;
+  box-shadow: 0 16px 50px rgba(37, 35, 33, 0.08);
+}
+
+.hero-card {
+  padding: 1.5rem;
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+
+.hero-card h1,
+.panel-header h2,
+.diagnosis-card h3,
+.safety-box h3,
+.evidence-layout h3,
+.review-banner h3 {
+  font-family: "Iowan Old Style", "Palatino Linotype", serif;
+  letter-spacing: -0.02em;
+}
+
+.hero-card h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 0.95;
+  margin: 0.35rem 0 1rem;
+}
+
+.lede,
+.muted,
+small,
+.summary,
+.diagnosis-card p,
+.agent-card p,
+.evidence-card p,
+.review-banner p {
+  color: var(--muted);
+}
+
+.eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--sage);
+}
+
+.hero-grid,
+.case-grid,
+.evidence-layout,
+.timeline-stack,
+.log-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.hero-grid {
+  margin-top: 1.2rem;
+}
+
+.hero-grid article,
+.case-grid article,
+.diagnosis-card,
+.evidence-card,
+.agent-card,
+.safety-box,
+.checkpoint-card,
+.review-banner,
+.log-card {
+  padding: 1rem;
+  background: rgba(255, 248, 238, 0.74);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.hero-grid span,
+.case-grid span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.panel {
+  padding: 1.35rem;
+  animation: rise 320ms ease;
+}
+
+.evidence-panel,
+.workflow-panel {
+  grid-column: 1 / -1;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel-header h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.55rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  text-transform: capitalize;
+  background: rgba(31, 42, 49, 0.08);
+}
+
+.status-pill.running {
+  background: rgba(153, 85, 47, 0.16);
+}
+
+.status-pill.awaiting_review {
+  background: rgba(191, 122, 47, 0.18);
+}
+
+.status-pill.completed {
+  background: rgba(86, 119, 102, 0.18);
+}
+
+.status-pill.rejected,
+.status-pill.failed {
+  background: rgba(159, 57, 57, 0.18);
+}
+
+.intake-form,
+.timeline-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.intake-form label,
+.timeline-stack label,
+.review-banner label {
+  display: grid;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.notice-banner,
+.error-banner {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+}
+
+.notice-banner {
+  background: rgba(86, 119, 102, 0.12);
+  color: var(--sage);
+}
+
+.error-banner {
+  background: rgba(159, 57, 57, 0.1);
+  color: var(--alert);
+}
+
+.case-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.review-banner {
+  margin-top: 1rem;
+  background: rgba(191, 122, 47, 0.1);
+}
+
+.review-banner h3,
+.safety-box h3,
+.evidence-layout h3,
+.diagnosis-card h3 {
+  margin: 0 0 0.35rem;
+}
+
+.action-row,
+.quick-actions,
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.quick-actions {
+  margin-top: 1.2rem;
+}
+
+.report-stack,
+.diagnosis-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.chip {
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(86, 119, 102, 0.12);
+}
+
+.chip.subtle {
+  background: rgba(31, 42, 49, 0.06);
+}
+
+.diagnosis-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.diagnosis-card strong {
+  color: var(--warm);
+  font-size: 1.25rem;
+}
+
+.checkpoint-card.active {
+  border-color: rgba(153, 85, 47, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(153, 85, 47, 0.08);
+}
+
+.checkpoint-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+.review-note {
+  margin-top: 0.9rem;
+  color: var(--warm);
+}
+
+.evidence-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.log-stack {
+  margin-top: 1rem;
+}
+
+.log-card {
+  padding: 0.85rem 1rem;
+}
+
+code {
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(31, 42, 49, 0.06);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1120px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-card {
+    position: static;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .shell {
+    width: min(100vw - 1rem, 100%);
+    padding-top: 0.5rem;
+  }
+
+  .panel,
+  .hero-card {
+    border-radius: 24px;
+  }
+
+  .case-grid,
+  .evidence-layout,
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .diagnosis-card,
+  .checkpoint-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
