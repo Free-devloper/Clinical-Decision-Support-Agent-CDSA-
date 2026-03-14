@@ -5,8 +5,11 @@ Clinical Decision Support Agent with a FastAPI backend, React clinician console,
 ## Highlights
 
 - LangGraph-backed workflow threads with checkpoints, interrupts, resumable review, and forked case exploration.
+- Query-router guided specialist execution with memoized retrieval and agent evaluation to reduce unnecessary work.
+- Real Cognito JWT verification path via JWKS for non-dev environments.
+- Live PubMed ingestion path with optional OpenSearch indexing and retrieval fallback.
 - Clinician-facing React UI for case intake, workflow monitoring, evidence review, approval/rejection, and report viewing.
-- Configurable storage layer with in-memory mode for local demos and PostgreSQL-backed repositories for production-style persistence.
+- Configurable storage layer with in-memory mode for local demos and PostgreSQL-backed repositories plus PostgreSQL-backed LangGraph checkpoints for production-style persistence.
 - Seeded RAG pipeline, specialist-agent synthesis, safety validation, audit logging, and structured report export.
 - Terraform, Docker, and CI assets for moving the project toward deployment.
 
@@ -60,7 +63,19 @@ Set these values in `.env` to enable the SQL-backed repositories:
 
 ```env
 CDSA_STORAGE_BACKEND=postgres
+CDSA_CHECKPOINT_BACKEND=postgres
 CDSA_DATABASE_URL=postgresql+psycopg://cdsa:cdsa@localhost:5432/cdsa
+```
+
+To enable production-style auth and live retrieval, also configure:
+
+```env
+CDSA_COGNITO_REGION=us-east-1
+CDSA_COGNITO_USER_POOL_ID=us-east-1_example
+CDSA_COGNITO_APP_CLIENT_ID=exampleclientid
+CDSA_ALLOW_DEV_TOKENS=false
+CDSA_OPENSEARCH_URL=http://localhost:9200
+CDSA_NCBI_EMAIL=you@example.com
 ```
 
 ## Core Workflow
@@ -81,7 +96,12 @@ See `.env.example` for the full template.
 Important backend variables:
 
 - `CDSA_STORAGE_BACKEND`: `memory` or `postgres`
+- `CDSA_CHECKPOINT_BACKEND`: `memory` or `postgres`
 - `CDSA_DATABASE_URL`: SQLAlchemy connection string
+- `CDSA_COGNITO_REGION`, `CDSA_COGNITO_USER_POOL_ID`, `CDSA_COGNITO_APP_CLIENT_ID`: Cognito verification inputs
+- `CDSA_COGNITO_ISSUER`, `CDSA_COGNITO_JWKS_URL`: optional explicit overrides
+- `CDSA_OPENSEARCH_URL`, `CDSA_OPENSEARCH_INDEX`: live retrieval index connection
+- `CDSA_NCBI_EMAIL`, `CDSA_NCBI_API_KEY`: PubMed E-utilities configuration
 - `CDSA_POSTGRES_ECHO`: SQL logging toggle
 - `CDSA_LOW_CONFIDENCE_THRESHOLD`: review-gate sensitivity
 
@@ -94,16 +114,16 @@ Important frontend variable:
 Implemented:
 
 - LangGraph checkpointing, interrupt-driven human review, workflow history, and forked case creation
-- PostgreSQL-ready persistence layer for cases, reports, reasoning traces, and audit events
+- PostgreSQL-ready persistence layer for cases, reports, reasoning traces, audit events, and workflow checkpoints
+- Query routing and caching for specialist-agent execution and retrieval hints
+- Cognito JWKS verification path for real JWT validation
+- Live PubMed ingestion pipeline and OpenSearch-backed search path when configured
 - Seeded literature retrieval, specialist synthesis, safety gating, and structured report rendering
 - Clinician UI for workflow supervision and explainability
 
 Still mocked or partial:
 
-- Real Cognito JWKS verification
-- Live PubMed/OpenSearch document ingestion
 - Production-grade EHR/FHIR integration
-- Database-backed LangGraph checkpoint persistence
 
 ## Testing
 

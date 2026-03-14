@@ -1,8 +1,13 @@
+from collections.abc import Iterator
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+
 from app.config import get_settings
 from app.models import ClinicalQuery, PatientCase, ReviewDecision
 from app.services.agents import SpecialistAgentSuite
 from app.services.patient_data import MockPatientGateway
 from app.services.rag import LiteratureRetriever
+from app.services.routing import ClinicalQueryRouter
 from app.services.safety import SafetyValidator
 from app.services.workflow import LangGraphWorkflowEngine
 
@@ -50,6 +55,7 @@ def test_langgraph_workflow_interrupts_and_resumes():
         settings=settings,
         retriever=LiteratureRetriever(),
         agents=SpecialistAgentSuite(),
+        router=ClinicalQueryRouter(),
         safety_validator=SafetyValidator(settings),
     )
     case = PatientCase(
@@ -72,3 +78,64 @@ def test_langgraph_workflow_interrupts_and_resumes():
         ),
     )
     assert resumed["final_status"] == "completed"
+
+
+def test_query_router_selects_relevant_specialties():
+    record = MockPatientGateway().fetch_patient("patient-002")
+    specialties, hints = ClinicalQueryRouter().select(
+        ["chest pain"],
+        "Patient has elevated troponin and is taking warfarin.",
+        record,
+    )
+    assert "cardiology" in specialties
+    assert "pharmacy" in specialties
+    assert hints
+
+
+def test_workflow_uses_postgres_checkpointer_when_configured(monkeypatch):
+    events: list[str] = []
+
+    class DummySaver(BaseCheckpointSaver):
+        def setup(self):
+            events.append("setup")
+
+        def get_tuple(self, config):
+            return None
+
+        def list(self, config, *, filter=None, before=None, limit=None) -> Iterator[object]:
+            return iter(())
+
+        def put(self, config, checkpoint, metadata, new_versions):
+            return config
+
+        def put_writes(self, config, writes, task_id, task_path=""):
+            return None
+
+    class DummyContext:
+        def __enter__(self):
+            events.append("enter")
+            return DummySaver()
+
+        def __exit__(self, exc_type, exc, tb):
+            events.append("exit")
+
+    monkeypatch.setattr(
+        "app.services.workflow.PostgresSaver.from_conn_string",
+        lambda conn_string: DummyContext(),
+    )
+    settings = get_settings().model_copy(
+        update={
+            "checkpoint_backend": "postgres",
+            "database_url": "postgresql+psycopg://cdsa:cdsa@localhost:5432/cdsa",
+        }
+    )
+    engine = LangGraphWorkflowEngine(
+        settings=settings,
+        retriever=LiteratureRetriever(),
+        agents=SpecialistAgentSuite(),
+        router=ClinicalQueryRouter(),
+        safety_validator=SafetyValidator(settings),
+    )
+    assert events[:2] == ["enter", "setup"]
+    engine.close()
+    assert "exit" in events

@@ -19,6 +19,7 @@ services:
     environment:
       - PYTHONPATH=/app/backend
       - CDSA_STORAGE_BACKEND=${CDSA_STORAGE_BACKEND:-memory}
+      - CDSA_CHECKPOINT_BACKEND=${CDSA_CHECKPOINT_BACKEND:-memory}
       - CDSA_DATABASE_URL=${CDSA_DATABASE_URL:-postgresql+psycopg://cdsa:cdsa@postgres:5432/cdsa}
       - CDSA_POSTGRES_ECHO=${CDSA_POSTGRES_ECHO:-false}
     depends_on:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Iterable
 
 from app.models import DiagnosisCandidate, EvidenceCitation, NormalizedPatientRecord, SpecialistOpinion
@@ -25,13 +26,68 @@ class SpecialistAgentSuite:
         notes: str,
         patient_record: NormalizedPatientRecord,
         citations: list[EvidenceCitation],
+        specialties: list[str] | None = None,
     ) -> list[SpecialistOpinion]:
-        lowered_symptoms = _lowered(symptoms + notes.split())
-        return [
-            self._internal_medicine(lowered_symptoms, patient_record, citations),
-            self._cardiology(lowered_symptoms, patient_record, citations),
-            self._pharmacy(patient_record, citations),
+        selected = tuple(specialties or ["internal_medicine", "cardiology", "pharmacy"])
+        citation_payload = tuple(
+            (
+                citation.title,
+                citation.source,
+                citation.excerpt,
+                citation.url or "",
+                round(citation.score, 4),
+            )
+            for citation in citations
+        )
+        opinions = self._analyze_cached(
+            tuple(symptoms),
+            notes,
+            tuple(patient_record.medical_history),
+            tuple(sorted(patient_record.labs.items())),
+            tuple(patient_record.medications),
+            tuple(patient_record.allergies),
+            citation_payload,
+            selected,
+        )
+        return [SpecialistOpinion.model_validate(item) for item in opinions]
+
+    @lru_cache(maxsize=256)
+    def _analyze_cached(
+        self,
+        symptoms: tuple[str, ...],
+        notes: str,
+        medical_history: tuple[str, ...],
+        labs: tuple[tuple[str, str], ...],
+        medications: tuple[str, ...],
+        allergies: tuple[str, ...],
+        citation_payload: tuple[tuple[str, str, str, str, float], ...],
+        specialties: tuple[str, ...],
+    ) -> tuple[dict, ...]:
+        patient_record = NormalizedPatientRecord(
+            patient_id="cached-patient",
+            medical_history=list(medical_history),
+            labs=dict(labs),
+            medications=list(medications),
+            allergies=list(allergies),
+        )
+        citations = [
+            EvidenceCitation(
+                title=title,
+                source=source,
+                excerpt=excerpt,
+                url=url or None,
+                score=score,
+            )
+            for title, source, excerpt, url, score in citation_payload
         ]
+        lowered_symptoms = _lowered(list(symptoms) + notes.split())
+        analyzers = {
+            "internal_medicine": lambda: self._internal_medicine(lowered_symptoms, patient_record, citations),
+            "cardiology": lambda: self._cardiology(lowered_symptoms, patient_record, citations),
+            "pharmacy": lambda: self._pharmacy(patient_record, citations),
+        }
+        results = [analyzers[specialty]().model_dump(mode="json") for specialty in specialties if specialty in analyzers]
+        return tuple(results)
 
     def _internal_medicine(
         self,

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 
 from app.auth import require_role
@@ -25,6 +27,7 @@ from app.services.orchestrator import CDSOrchestrator
 from app.services.patient_data import FHIRCompatibleGateway
 from app.services.rag import LiteratureRetriever
 from app.services.reports import ReportRenderer
+from app.services.routing import ClinicalQueryRouter
 from app.services.safety import SafetyValidator
 from app.services.workflow import LangGraphWorkflowEngine
 
@@ -36,8 +39,9 @@ reasoning_repository = repository_bundle.reasoning_repository
 audit_repository = repository_bundle.audit_repository
 workflow_engine = LangGraphWorkflowEngine(
     settings=settings,
-    retriever=LiteratureRetriever(),
+    retriever=LiteratureRetriever(settings),
     agents=SpecialistAgentSuite(),
+    router=ClinicalQueryRouter(),
     safety_validator=SafetyValidator(settings),
 )
 orchestrator = CDSOrchestrator(
@@ -51,7 +55,14 @@ orchestrator = CDSOrchestrator(
     audit_repository=audit_repository,
 )
 
-app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    workflow_engine.close()
+
+
+app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
 
 
 def _build_case_response(case_id: str) -> CaseResponse:

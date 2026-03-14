@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import ExitStack
 import operator
 from collections import defaultdict
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 from typing_extensions import Annotated, TypedDict
 
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, StateSnapshot, interrupt
 
@@ -26,6 +28,7 @@ from app.models import (
 )
 from app.services.agents import SpecialistAgentSuite
 from app.services.rag import LiteratureRetriever
+from app.services.routing import ClinicalQueryRouter
 from app.services.safety import SafetyValidator
 
 
@@ -35,6 +38,8 @@ class CDSAState(TypedDict, total=False):
     symptoms: list[str]
     clinical_notes: str
     patient_record: dict[str, Any]
+    routed_specialties: list[str]
+    retrieval_hints: list[str]
     retrieval_query: str
     evidence: list[dict[str, Any]]
     specialist_opinions: list[dict[str, Any]]
@@ -58,24 +63,39 @@ class LangGraphWorkflowEngine:
         settings: Settings,
         retriever: LiteratureRetriever,
         agents: SpecialistAgentSuite,
+        router: ClinicalQueryRouter,
         safety_validator: SafetyValidator,
     ) -> None:
         self.settings = settings
         self.retriever = retriever
         self.agents = agents
+        self.router = router
         self.safety_validator = safety_validator
-        self.checkpointer = InMemorySaver()
+        self._resource_stack = ExitStack()
+        self.checkpointer = self._build_checkpointer()
         self.graph = self._build_graph()
+
+    def _build_checkpointer(self):
+        if self.settings.checkpoint_backend == "postgres" and self.settings.database_url:
+            conn_string = self.settings.database_url.replace("postgresql+psycopg://", "postgresql://")
+            saver = self._resource_stack.enter_context(
+                PostgresSaver.from_conn_string(conn_string)
+            )
+            saver.setup()
+            return saver
+        return InMemorySaver()
 
     def _build_graph(self):
         workflow = StateGraph(CDSAState)
+        workflow.add_node("route_query", self._route_query)
         workflow.add_node("retrieve_evidence", self._retrieve_evidence)
         workflow.add_node("specialist_review", self._specialist_review)
         workflow.add_node("synthesize", self._synthesize)
         workflow.add_node("safety_gate", self._safety_gate)
         workflow.add_node("human_review", self._human_review)
         workflow.add_node("finalize", self._finalize)
-        workflow.add_edge(START, "retrieve_evidence")
+        workflow.add_edge(START, "route_query")
+        workflow.add_edge("route_query", "retrieve_evidence")
         workflow.add_edge("retrieve_evidence", "specialist_review")
         workflow.add_edge("specialist_review", "synthesize")
         workflow.add_edge("synthesize", "safety_gate")
@@ -97,6 +117,9 @@ class LangGraphWorkflowEngine:
             patient_record=case.normalized_record.model_dump(mode="json") if case.normalized_record else {},
             execution_log=["Workflow started"],
         )
+
+    def close(self) -> None:
+        self._resource_stack.close()
 
     def invoke(self, case: PatientCase) -> dict[str, Any]:
         return self.graph.invoke(
@@ -176,9 +199,28 @@ class LangGraphWorkflowEngine:
     def _config(self, thread_id: str) -> dict[str, Any]:
         return {"configurable": {"thread_id": thread_id}}
 
+    def _route_query(self, state: CDSAState) -> CDSAState:
+        patient_record = NormalizedPatientRecord.model_validate(state["patient_record"])
+        specialties, hints = self.router.select(
+            state.get("symptoms", []),
+            state.get("clinical_notes", ""),
+            patient_record,
+        )
+        return CDSAState(
+            routed_specialties=specialties,
+            retrieval_hints=hints,
+            execution_log=[
+                f"Routed query to {', '.join(specialties)} with {len(hints)} retrieval hints"
+            ],
+        )
+
     def _retrieve_evidence(self, state: CDSAState) -> CDSAState:
         patient_record = NormalizedPatientRecord.model_validate(state["patient_record"])
-        retrieval_query = " ".join(state.get("symptoms", []) + [state.get("clinical_notes", "")]).strip()
+        retrieval_query = " ".join(
+            state.get("symptoms", [])
+            + [state.get("clinical_notes", "")]
+            + state.get("retrieval_hints", [])
+        ).strip()
         evidence = self.retriever.search(retrieval_query, patient_record)
         return CDSAState(
             retrieval_query=retrieval_query,
@@ -194,10 +236,14 @@ class LangGraphWorkflowEngine:
             state.get("clinical_notes", ""),
             patient_record,
             evidence,
+            specialties=state.get("routed_specialties", []),
         )
         return CDSAState(
             specialist_opinions=[item.model_dump(mode="json") for item in opinions],
-            execution_log=[f"Completed specialist analysis with {len(opinions)} agents"],
+            execution_log=[
+                f"Completed specialist analysis with {len(opinions)} agents: "
+                + ", ".join(state.get("routed_specialties", []))
+            ],
         )
 
     def _synthesize(self, state: CDSAState) -> CDSAState:
